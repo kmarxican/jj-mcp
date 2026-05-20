@@ -1,4 +1,5 @@
 import type { CallToolRequest } from "@modelcontextprotocol/sdk/types.js";
+import type { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import {
   jjStatus,
   jjLog,
@@ -42,12 +43,55 @@ import {
 import { getStringArg, getNumberArg, getBooleanArg, getStringArrayArg } from "./arguments.js";
 import { formatToolResult } from "./result.js";
 
-export function handleToolRequest(request: CallToolRequest): {
-  content: Array<{ type: string; text: string }>;
-  isError?: boolean;
-} {
+type ToolResult = ReturnType<typeof formatToolResult>;
+
+function guardError(text: string): ToolResult {
+  return { content: [{ type: "text", text }], isError: true };
+}
+
+async function confirmationGate(
+  toolName: string,
+  warningMessage: string,
+  confirmed: boolean | undefined,
+  server: Server
+): Promise<ToolResult | null> {
+  if (confirmed === true) return null;
+
+  const caps = server.getClientCapabilities();
+  if (caps?.elicitation?.form) {
+    const result = await server.elicitInput({
+      mode: "form",
+      message: warningMessage,
+      requestedSchema: {
+        type: "object",
+        properties: {
+          confirmed: { type: "boolean", title: "Confirm execution", description: "I understand the risk and wish to proceed." },
+        },
+        required: ["confirmed"],
+      },
+    });
+    if (result.action === "accept" && (result.content as Record<string, unknown>)?.confirmed === true) {
+      return null;
+    }
+    return guardError(`❌ ${toolName} cancelled: confirmation declined or not provided.`);
+  }
+
+  return {
+    content: [{
+      type: "text",
+      text: `⚠️ PRE-EXECUTION WARNING\n\n${warningMessage}\n\nTo proceed, re-call this tool with the same arguments plus \`confirmed: true\`.`,
+    }],
+    isError: true,
+  };
+}
+
+export async function handleToolRequest(
+  request: CallToolRequest,
+  server: Server
+): Promise<ToolResult> {
   const { name, arguments: args } = request.params;
   const cwd = getStringArg(args, "cwd");
+  const confirmed = getBooleanArg(args, "confirmed");
 
   try {
     let result;
@@ -77,17 +121,43 @@ export function handleToolRequest(request: CallToolRequest): {
         result = jjNew(getStringArg(args, "revset"), getStringArg(args, "message"), cwd);
         break;
 
-      case "jj_abandon":
-        result = jjAbandon(getStringArg(args, "revset") ?? "", cwd);
-        break;
-
-      case "jj_rebase":
-        result = jjRebase(
-          getStringArg(args, "source") ?? "",
-          getStringArg(args, "destination") ?? "",
-          cwd
+      case "jj_abandon": {
+        const abandonRevset = getStringArg(args, "revset");
+        if (!abandonRevset || abandonRevset.trim() === "") {
+          return guardError(
+            "⚠️ Safety block: jj_abandon requires a non-empty 'revset'. Refusing to run without an explicit target to avoid accidental data loss."
+          );
+        }
+        const gate = await confirmationGate(
+          "jj_abandon",
+          `⚠️ DESTRUCTIVE: Abandon commit '${abandonRevset}'? Its changes will be discarded and children will be rebased onto its parents. Use jj_undo to recover.`,
+          confirmed,
+          server
         );
+        if (gate) return gate;
+        result = jjAbandon(abandonRevset, cwd);
         break;
+      }
+
+      case "jj_rebase": {
+        const rebaseSource = getStringArg(args, "source");
+        const rebaseDest = getStringArg(args, "destination");
+        if (!rebaseSource || rebaseSource.trim() === "") {
+          return guardError("⚠️ Safety block: jj_rebase requires a non-empty 'source' revset.");
+        }
+        if (!rebaseDest || rebaseDest.trim() === "") {
+          return guardError("⚠️ Safety block: jj_rebase requires a non-empty 'destination' revset.");
+        }
+        const gate = await confirmationGate(
+          "jj_rebase",
+          `⚠️ DESTRUCTIVE: Rebase '${rebaseSource}' onto '${rebaseDest}'? This rewrites the source commit and ALL its descendants. Use jj_undo to recover.`,
+          confirmed,
+          server
+        );
+        if (gate) return gate;
+        result = jjRebase(rebaseSource, rebaseDest, cwd);
+        break;
+      }
 
       case "jj_bookmark_list":
         result = jjBookmarkList(cwd);
@@ -101,21 +171,24 @@ export function handleToolRequest(request: CallToolRequest): {
         );
         break;
 
-      case "jj_bookmark_delete":
+      case "jj_bookmark_delete": {
+        const gate = await confirmationGate(
+          "jj_bookmark_delete",
+          `⚠️ CAUTION: Delete bookmark '${getStringArg(args, "name")}'? The local reference will be permanently removed. Commits only reachable via this bookmark may become harder to find.`,
+          confirmed,
+          server
+        );
+        if (gate) return gate;
         result = jjBookmarkDelete(getStringArg(args, "name") ?? "", cwd);
         break;
+      }
 
       case "jj_sanity_check": {
         const version = getJjVersion();
         const repo = isJjRepo(cwd);
         if (!version) {
           return {
-            content: [
-              {
-                type: "text",
-                text: "❌ Environment Error: 'jj' binary not found in PATH.",
-              },
-            ],
+            content: [{ type: "text", text: "❌ Environment Error: 'jj' binary not found in PATH." }],
             isError: true,
           };
         }
@@ -126,21 +199,21 @@ export function handleToolRequest(request: CallToolRequest): {
           messages.push("⚠️ Current directory is NOT inside a jj repo.");
           messages.push("👉 Suggestion: Run 'jj git init --colocate' to start.");
         }
-        return {
-          content: [
-            {
-              type: "text",
-              text: messages.join("\n"),
-            },
-          ],
-        };
+        return { content: [{ type: "text", text: messages.join("\n") }] };
       }
 
       case "jj_init":
         result = jjInit(cwd);
         break;
 
-      case "jj_squash":
+      case "jj_squash": {
+        const gate = await confirmationGate(
+          "jj_squash",
+          `⚠️ DESTRUCTIVE: Squash commits? The source commit will be erased and its changes merged into the target. This rewrites history. Use jj_undo to recover.`,
+          confirmed,
+          server
+        );
+        if (gate) return gate;
         result = jjSquash(
           getStringArg(args, "from"),
           getStringArg(args, "into"),
@@ -148,14 +221,23 @@ export function handleToolRequest(request: CallToolRequest): {
           cwd
         );
         break;
+      }
 
-      case "jj_split":
+      case "jj_split": {
+        const gate = await confirmationGate(
+          "jj_split",
+          `⚠️ HISTORY-REWRITING: Split revision '${getStringArg(args, "revset") ?? "@"}'? This rewrites the commit and changes its change ID. Use jj_undo to recover.`,
+          confirmed,
+          server
+        );
+        if (gate) return gate;
         result = jjSplit(
           getStringArg(args, "revset"),
           getBooleanArg(args, "interactive") ?? false,
           cwd
         );
         break;
+      }
 
       case "jj_undo":
         result = jjUndo(cwd);
@@ -165,18 +247,38 @@ export function handleToolRequest(request: CallToolRequest): {
         result = jjRedo(cwd);
         break;
 
-      case "jj_restore":
-        result = jjRestore(
-          getStringArrayArg(args, "paths"),
-          getStringArg(args, "from"),
-          getStringArg(args, "to"),
-          cwd
+      case "jj_restore": {
+        const restorePaths = getStringArrayArg(args, "paths");
+        const restoreFrom = getStringArg(args, "from");
+        const restoreTo = getStringArg(args, "to");
+        if (!restorePaths?.length && !restoreFrom && !restoreTo) {
+          return guardError(
+            "⚠️ Safety block: jj_restore called with no arguments would restore ALL files in the working copy to the parent revision, discarding all current changes. Provide at least one of: 'paths', 'from', or 'to' to proceed."
+          );
+        }
+        const pathsDesc = restorePaths?.length ? `paths: ${restorePaths.join(", ")}` : "all files";
+        const gate = await confirmationGate(
+          "jj_restore",
+          `⚠️ DESTRUCTIVE: Restore ${pathsDesc} from revision '${restoreFrom ?? "@-"}'? Current changes to those files will be discarded. Use jj_undo to recover.`,
+          confirmed,
+          server
         );
+        if (gate) return gate;
+        result = jjRestore(restorePaths, restoreFrom, restoreTo, cwd);
         break;
+      }
 
-      case "jj_edit":
+      case "jj_edit": {
+        const gate = await confirmationGate(
+          "jj_edit",
+          `⚠️ CAUTION: Switch working copy to revision '${getStringArg(args, "revset") ?? "@"}'? Any uncommitted changes will be attached to this revision instead.`,
+          confirmed,
+          server
+        );
+        if (gate) return gate;
         result = jjEdit(getStringArg(args, "revset"), cwd);
         break;
+      }
 
       case "jj_next":
         result = jjNext(getNumberArg(args, "amount"), cwd);
@@ -190,17 +292,35 @@ export function handleToolRequest(request: CallToolRequest): {
         result = jjGitFetch(getStringArg(args, "remote"), cwd);
         break;
 
-      case "jj_git_push":
-        result = jjGitPush(getStringArg(args, "remote"), getStringArg(args, "bookmark"), cwd);
+      case "jj_git_push": {
+        const remote = getStringArg(args, "remote") ?? "origin";
+        const bookmark = getStringArg(args, "bookmark");
+        const gate = await confirmationGate(
+          "jj_git_push",
+          `⚠️ CAUTION: Push ${bookmark ? `bookmark '${bookmark}'` : "all bookmarks"} to remote '${remote}'? This publishes history to a shared remote and CANNOT be undone with jj_undo.`,
+          confirmed,
+          server
+        );
+        if (gate) return gate;
+        result = jjGitPush(getStringArg(args, "remote"), bookmark, cwd);
         break;
+      }
 
       case "jj_git_import":
         result = jjGitImport(cwd);
         break;
 
-      case "jj_git_export":
+      case "jj_git_export": {
+        const gate = await confirmationGate(
+          "jj_git_export",
+          `⚠️ CAUTION: Export jj state to Git? This overwrites Git refs to match jj and can affect tools reading the Git repo directly.`,
+          confirmed,
+          server
+        );
+        if (gate) return gate;
         result = jjGitExport(cwd);
         break;
+      }
 
       case "jj_git_clone":
         result = jjGitClone(
@@ -241,6 +361,16 @@ export function handleToolRequest(request: CallToolRequest): {
           rawScope === "user" || rawScope === "repo" || rawScope === "workspace"
             ? rawScope
             : undefined;
+        const scopeWarning = scope === "user"
+          ? " This uses 'user' scope and will affect ALL jj repositories for this user."
+          : "";
+        const gate = await confirmationGate(
+          "jj_config_set",
+          `⚠️ CAUTION: Set config '${getStringArg(args, "name")}' to '${getStringArg(args, "value")}'?${scopeWarning} Incorrect values can break jj behavior.`,
+          confirmed,
+          server
+        );
+        if (gate) return gate;
         result = jjConfigSet(
           getStringArg(args, "name") ?? "",
           getStringArg(args, "value") ?? "",
@@ -266,23 +396,29 @@ export function handleToolRequest(request: CallToolRequest): {
         result = jjTagCreate(getStringArg(args, "name") ?? "", getStringArg(args, "revision"), cwd);
         break;
 
-      case "jj_sparse":
+      case "jj_sparse": {
+        const sparseRemove = getStringArrayArg(args, "remove");
+        if (sparseRemove?.length) {
+          const gate = await confirmationGate(
+            "jj_sparse",
+            `⚠️ CAUTION: Remove sparse patterns [${sparseRemove.join(", ")}]? Files matching these patterns will be hidden from the working copy (not deleted, but invisible to jj).`,
+            confirmed,
+            server
+          );
+          if (gate) return gate;
+        }
         result = jjSparse(
           getStringArrayArg(args, "add"),
-          getStringArrayArg(args, "remove"),
+          sparseRemove,
           getBooleanArg(args, "list"),
           cwd
         );
         break;
+      }
 
       default:
         return {
-          content: [
-            {
-              type: "text",
-              text: `Unknown tool: ${name}`,
-            },
-          ],
+          content: [{ type: "text", text: `Unknown tool: ${name}` }],
           isError: true,
         };
     }

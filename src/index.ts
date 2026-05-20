@@ -18,18 +18,16 @@ import { handleListResources, handleReadResource } from "./handlers/resources.js
 const server = new Server(
   {
     name: "jj-mcp",
-    version: "1.0.5",
+    version: "1.0.6",
   },
   {
-    capabilities: {
-      tools: {},
-      resources: {},
-    },
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-assignment
+    capabilities: { tools: {}, resources: {}, elicitation: {} } as any,
   }
 );
 
 server.setRequestHandler(ListToolsRequestSchema, () => ({ tools }));
-server.setRequestHandler(CallToolRequestSchema, handleToolRequest);
+server.setRequestHandler(CallToolRequestSchema, (req) => handleToolRequest(req, server));
 server.setRequestHandler(ListResourcesRequestSchema, handleListResources);
 server.setRequestHandler(ReadResourceRequestSchema, handleReadResource);
 
@@ -37,7 +35,7 @@ async function main(): Promise<void> {
   const args = process.argv.slice(2);
 
   if (args.includes("--version")) {
-    console.log("jj-mcp v1.0.5");
+    console.log("jj-mcp v1.0.6");
     process.exit(0);
   }
 

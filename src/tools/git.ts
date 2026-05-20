@@ -21,7 +21,8 @@ export const gitTools: Tool[] = [
   },
   {
     name: "jj_git_push",
-    description: "Push changes to Git remotes",
+    description:
+      "⚠️ CAUTION: Push changes to Git remotes. Publishes local history to a shared remote — this cannot be undone with jj_undo. If bookmarks have been rebased or rewritten, this may require a force-push which can disrupt collaborators. Verify with jj_log before pushing. You will be asked to confirm before execution; pass confirmed: true to skip the gate once you have reviewed the risk.",
     inputSchema: {
       type: "object",
       properties: {
@@ -32,6 +33,10 @@ export const gitTools: Tool[] = [
         bookmark: {
           type: "string",
           description: "Bookmark to push (default: all bookmarks)",
+        },
+        confirmed: {
+          type: "boolean",
+          description: "Set to true to confirm you understand this operation publishes to a remote and wish to proceed.",
         },
         cwd: {
           type: "string",
@@ -57,10 +62,15 @@ export const gitTools: Tool[] = [
   },
   {
     name: "jj_git_export",
-    description: "Export jj changes to Git",
+    description:
+      "⚠️ CAUTION: Export jj changes to Git. Mutates the underlying Git repository's refs to match jj state. This can overwrite Git branches and affect tools that read the Git repo directly. Use with care in colocated repos. You will be asked to confirm before execution; pass confirmed: true to skip the gate once you have reviewed the risk.",
     inputSchema: {
       type: "object",
       properties: {
+        confirmed: {
+          type: "boolean",
+          description: "Set to true to confirm you understand this mutates Git state and wish to proceed.",
+        },
         cwd: {
           type: "string",
           description: "Working directory (optional)",
@@ -191,7 +201,8 @@ export const gitTools: Tool[] = [
   },
   {
     name: "jj_config_set",
-    description: "Set a configuration value",
+    description:
+      "⚠️ CAUTION: Set a configuration value. Incorrect values can break jj behavior or affect all repos when scope is 'user'. Prefer 'repo' scope for project-specific settings. Use jj_config_get to verify current values first. You will be asked to confirm before execution; pass confirmed: true to skip the gate once you have reviewed the risk.",
     inputSchema: {
       type: "object",
       properties: {
@@ -207,6 +218,10 @@ export const gitTools: Tool[] = [
           type: "string",
           enum: ["user", "repo", "workspace"],
           description: "Config scope (default: repo)",
+        },
+        confirmed: {
+          type: "boolean",
+          description: "Set to true to confirm you understand this modifies configuration and wish to proceed.",
         },
         cwd: {
           type: "string",
@@ -298,7 +313,8 @@ export const gitTools: Tool[] = [
   },
   {
     name: "jj_sparse",
-    description: "Manage sparse checkout patterns",
+    description:
+      "⚠️ CAUTION: Manage sparse checkout patterns. Removing patterns hides files from the working copy — files are not deleted but become invisible to jj. Always use the 'list' option first to review current patterns before making changes. You will be asked to confirm before removing patterns; pass confirmed: true to skip the gate once you have reviewed the risk.",
     inputSchema: {
       type: "object",
       properties: {
@@ -315,6 +331,10 @@ export const gitTools: Tool[] = [
         list: {
           type: "boolean",
           description: "List current sparse patterns",
+        },
+        confirmed: {
+          type: "boolean",
+          description: "Set to true to confirm you understand that removing patterns hides files and wish to proceed.",
         },
         cwd: {
           type: "string",

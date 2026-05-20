@@ -34,7 +34,7 @@ export const advancedTools: Tool[] = [
   {
     name: "jj_squash",
     description:
-      "Squash (combine) changes from one revision into another. Default: squashes @ into @-",
+      "⚠️ DESTRUCTIVE: Squash (combine) changes from one revision into another, erasing the source commit. Default: squashes @ into @-. This rewrites history — use jj_undo to recover if needed. You will be asked to confirm before execution; pass confirmed: true to skip the gate once you have reviewed the risk.",
     inputSchema: {
       type: "object",
       properties: {
@@ -50,6 +50,10 @@ export const advancedTools: Tool[] = [
           type: "string",
           description: "New message for squashed commit",
         },
+        confirmed: {
+          type: "boolean",
+          description: "Set to true to confirm you understand this is destructive and wish to proceed.",
+        },
         cwd: {
           type: "string",
           description: "Working directory (optional)",
@@ -60,7 +64,8 @@ export const advancedTools: Tool[] = [
   },
   {
     name: "jj_split",
-    description: "Split a revision into two. Interactively select changes for the first commit.",
+    description:
+      "⚠️ HISTORY-REWRITING: Split a revision into two. Interactively select changes for the first commit. This rewrites the target commit and changes its change ID. Use jj_undo to recover if needed. You will be asked to confirm before execution; pass confirmed: true to skip the gate once you have reviewed the risk.",
     inputSchema: {
       type: "object",
       properties: {
@@ -71,6 +76,10 @@ export const advancedTools: Tool[] = [
         interactive: {
           type: "boolean",
           description: "Use interactive picker (default: true)",
+        },
+        confirmed: {
+          type: "boolean",
+          description: "Set to true to confirm you understand this is destructive and wish to proceed.",
         },
         cwd: {
           type: "string",
@@ -111,7 +120,7 @@ export const advancedTools: Tool[] = [
   {
     name: "jj_restore",
     description:
-      "Restore files from another revision. Resets specified paths to their state in the source revision.",
+      "⚠️ DESTRUCTIVE: Restore files from another revision. Resets specified paths to their state in the source revision. WARNING: Omitting 'paths' restores ALL files in the working copy, discarding all current changes. Use jj_undo to recover if needed. You will be asked to confirm before execution; pass confirmed: true to skip the gate once you have reviewed the risk.",
     inputSchema: {
       type: "object",
       properties: {
@@ -128,6 +137,10 @@ export const advancedTools: Tool[] = [
           type: "string",
           description: "Destination revision to restore into (default: @)",
         },
+        confirmed: {
+          type: "boolean",
+          description: "Set to true to confirm you understand this is destructive and wish to proceed.",
+        },
         cwd: {
           type: "string",
           description: "Working directory (optional)",
@@ -138,13 +151,18 @@ export const advancedTools: Tool[] = [
   },
   {
     name: "jj_edit",
-    description: "Edit a specific revision. Sets the working copy to the specified revision.",
+    description:
+      "⚠️ CAUTION: Edit a specific revision. Sets the working copy to the specified revision — any uncommitted changes in the current working copy will be attached to the new revision. Verify with jj_status before using. You will be asked to confirm before execution; pass confirmed: true to skip the gate once you have reviewed the risk.",
     inputSchema: {
       type: "object",
       properties: {
         revset: {
           type: "string",
           description: "Revision to edit (default: @)",
+        },
+        confirmed: {
+          type: "boolean",
+          description: "Set to true to confirm you understand this is destructive and wish to proceed.",
         },
         cwd: {
           type: "string",

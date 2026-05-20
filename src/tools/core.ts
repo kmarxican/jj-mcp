@@ -126,13 +126,17 @@ export const coreTools: Tool[] = [
   {
     name: "jj_abandon",
     description:
-      "Abandon (remove) a commit. Children will be rebased onto the abandoned commit's parents",
+      "⚠️ DESTRUCTIVE: Abandon (remove) a commit. The commit's changes are discarded and children are rebased onto its parents. Change IDs are rewritten. Use jj_undo immediately after to recover if needed. You will be asked to confirm before execution; pass confirmed: true to skip the gate once you have reviewed the risk.",
     inputSchema: {
       type: "object",
       properties: {
         revset: {
           type: "string",
           description: "Commit to abandon (required)",
+        },
+        confirmed: {
+          type: "boolean",
+          description: "Set to true to confirm you understand this is destructive and wish to proceed.",
         },
         cwd: {
           type: "string",
@@ -145,7 +149,7 @@ export const coreTools: Tool[] = [
   {
     name: "jj_rebase",
     description:
-      "Rebase commits onto a new destination. Rebase source commits and their descendants",
+      "⚠️ DESTRUCTIVE: Rebase commits onto a new destination. Rewrites the source commit AND all its descendants, changing their change IDs. This affects the full subtree rooted at source. Use jj_undo to recover if needed. You will be asked to confirm before execution; pass confirmed: true to skip the gate once you have reviewed the risk.",
     inputSchema: {
       type: "object",
       properties: {
@@ -156,6 +160,10 @@ export const coreTools: Tool[] = [
         destination: {
           type: "string",
           description: "Destination to rebase onto (revset)",
+        },
+        confirmed: {
+          type: "boolean",
+          description: "Set to true to confirm you understand this is destructive and wish to proceed.",
         },
         cwd: {
           type: "string",
@@ -203,13 +211,17 @@ export const coreTools: Tool[] = [
   },
   {
     name: "jj_bookmark_delete",
-    description: "Delete a bookmark (branch)",
+    description: "⚠️ CAUTION: Delete a bookmark (branch). The local reference is permanently removed. Any commits only reachable via this bookmark may become harder to find. Ensure the bookmark is no longer needed before deleting. You will be asked to confirm before execution; pass confirmed: true to skip the gate once you have reviewed the risk.",
     inputSchema: {
       type: "object",
       properties: {
         name: {
           type: "string",
           description: "Name of the bookmark to delete",
+        },
+        confirmed: {
+          type: "boolean",
+          description: "Set to true to confirm you understand this is destructive and wish to proceed.",
         },
         cwd: {
           type: "string",
