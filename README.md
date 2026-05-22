@@ -151,6 +151,35 @@ All tools that accept a `revset` parameter support jj's revision syntax:
 | `::main` | All ancestors of main |
 | `main..@` | Commits between main and working copy |
 
+## Safety Features
+
+### Pre-Execution Confirmation Gate
+
+Dangerous operations require explicit confirmation before execution. This prevents accidental data loss or repository corruption.
+
+**Affected tools:** `jj_abandon`, `jj_rebase`, `jj_squash`, `jj_split`, `jj_restore`, `jj_edit`, `jj_git_push`, `jj_git_export`, `jj_bookmark_delete`, `jj_config_set`, `jj_sparse` (with remove)
+
+**How it works:**
+
+1. **Elicitation mode** (clients that support it): A confirmation dialog appears describing the risk. Accept to proceed.
+
+2. **Token fallback** (all other clients): The tool returns a `PRE-EXECUTION WARNING` and refuses to execute. To proceed, re-call the tool with the same arguments plus `confirmed: true`:
+
+   ```json
+   {
+     "name": "jj_abandon",
+     "arguments": {
+       "revset": "abc123",
+       "confirmed": true
+     }
+   }
+   ```
+
+**Additional hard blocks:** Some commands have mandatory safety checks that cannot be bypassed:
+- `jj_abandon` requires a non-empty `revset`
+- `jj_rebase` requires both `source` and `destination`
+- `jj_restore` requires at least one of `paths`, `from`, or `to`
+
 ## Troubleshooting
 
 **`jj command not found`** — ensure `jj` is on your PATH:
