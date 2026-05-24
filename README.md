@@ -4,8 +4,8 @@ A Model Context Protocol (MCP) server for the [Jujutsu](https://github.com/jj-vc
 
 ## Requirements
 
-- Node.js 18+
-- `jj` CLI 0.25+ installed and in PATH
+- Node.js 26.2.0+
+- `jj` CLI 0.4+ installed and in PATH
 
 ## Installation
 

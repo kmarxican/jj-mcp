@@ -1,6 +1,6 @@
 {
   "name": "jj-mcp",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "description": "MCP server for the Jujutsu (jj) version control system — expose jj commands as MCP tools and resources",
   "type": "module",
   "main": "dist/index.js",
@@ -49,7 +49,7 @@
     "url": "https://github.com/kmarxican/jj-mcp/issues"
   },
   "engines": {
-    "node": ">=22.0.0"
+    "node": "26.2.0"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0"
