@@ -118,7 +118,7 @@ export async function handleToolRequest(
   const cwd = getStringArg(args, "cwd");
   const confirmed = getBooleanArg(args, "confirmed");
 
-  const pathGuard = guardReservedPaths(args as Record<string, unknown> | undefined);
+  const pathGuard = guardReservedPaths(args);
   if (pathGuard) return pathGuard;
 
   try {
