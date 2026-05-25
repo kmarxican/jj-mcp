@@ -49,6 +49,31 @@ function guardError(text: string): ToolResult {
   return { content: [{ type: "text", text }], isError: true };
 }
 
+const RESERVED_PATH_PATTERN = /(^|[\\/])(\.git|\.jj)([\\/]|$)/;
+
+function guardReservedPaths(args: Record<string, unknown> | undefined): ToolResult | null {
+  if (!args) return null;
+  const BLOCK_MSG =
+    "⚠️ Safety block: Modifying or deleting .git or .jj directories is forbidden. " +
+    "These directories contain the version control metadata for this project. " +
+    "Deleting them would permanently destroy all history. " +
+    "Use jj_undo, jj_op_log, or jj_sanity_check to diagnose and recover from issues instead.";
+
+  for (const val of Object.values(args)) {
+    if (typeof val === "string" && RESERVED_PATH_PATTERN.test(val)) {
+      return guardError(BLOCK_MSG);
+    }
+    if (Array.isArray(val)) {
+      for (const item of val) {
+        if (typeof item === "string" && RESERVED_PATH_PATTERN.test(item)) {
+          return guardError(BLOCK_MSG);
+        }
+      }
+    }
+  }
+  return null;
+}
+
 async function confirmationGate(
   toolName: string,
   warningMessage: string,
@@ -92,6 +117,9 @@ export async function handleToolRequest(
   const { name, arguments: args } = request.params;
   const cwd = getStringArg(args, "cwd");
   const confirmed = getBooleanArg(args, "confirmed");
+
+  const pathGuard = guardReservedPaths(args as Record<string, unknown> | undefined);
+  if (pathGuard) return pathGuard;
 
   try {
     let result;

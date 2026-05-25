@@ -18,7 +18,7 @@ import { handleListResources, handleReadResource } from "./handlers/resources.js
 const server = new Server(
   {
     name: "jj-mcp",
-    version: "1.0.7",
+    version: "1.0.8",
   },
   {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-assignment
@@ -35,7 +35,7 @@ async function main(): Promise<void> {
   const args = process.argv.slice(2);
 
   if (args.includes("--version")) {
-    console.log("jj-mcp v1.0.7");
+    console.log("jj-mcp v1.0.8");
     process.exit(0);
   }
 

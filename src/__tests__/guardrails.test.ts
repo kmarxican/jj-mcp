@@ -179,6 +179,61 @@ describe("guardrails: confirmation token fallback (no elicitation support)", () 
   });
 });
 
+describe("guardrails: .git/.jj path protection", () => {
+  let server: Server;
+  beforeEach(() => {
+    vi.clearAllMocks();
+    server = makeServer();
+  });
+
+  it("cwd pointing to .git is hard-blocked", async () => {
+    const result = await handleToolRequest(makeRequest("jj_status", { cwd: "/repo/.git" }), server);
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toMatch(/Safety block/);
+    expect(result.content[0].text).toMatch(/\.git/);
+  });
+
+  it("cwd pointing to .jj is hard-blocked", async () => {
+    const result = await handleToolRequest(makeRequest("jj_status", { cwd: "/repo/.jj" }), server);
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toMatch(/Safety block/);
+  });
+
+  it("string arg containing .git path is hard-blocked", async () => {
+    const result = await handleToolRequest(makeRequest("jj_file_show", { path: ".git/config" }), server);
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toMatch(/Safety block/);
+  });
+
+  it("string arg containing .jj path is hard-blocked", async () => {
+    const result = await handleToolRequest(makeRequest("jj_file_show", { path: ".jj/repo/store" }), server);
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toMatch(/Safety block/);
+  });
+
+  it("string array arg containing .git path is hard-blocked", async () => {
+    const result = await handleToolRequest(makeRequest("jj_restore", { paths: ["src/foo.ts", ".git/ORIG_HEAD"], from: "@-", confirmed: true }), server);
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toMatch(/Safety block/);
+  });
+
+  it("string array arg containing .jj path is hard-blocked", async () => {
+    const result = await handleToolRequest(makeRequest("jj_sparse", { add: [".jj/"], confirmed: true }), server);
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toMatch(/Safety block/);
+  });
+
+  it("normal path is NOT blocked", async () => {
+    const result = await handleToolRequest(makeRequest("jj_file_show", { path: "src/foo.ts" }), server);
+    expect(result.isError).toBeUndefined();
+  });
+
+  it("path with git in name (not .git dir) is NOT blocked", async () => {
+    const result = await handleToolRequest(makeRequest("jj_file_show", { path: "src/git-utils.ts" }), server);
+    expect(result.isError).toBeUndefined();
+  });
+});
+
 describe("guardrails: elicitInput path (client supports elicitation)", () => {
   it("calls elicitInput and proceeds when user confirms", async () => {
     const server = makeServer(true);

@@ -4,7 +4,7 @@ export const advancedTools: Tool[] = [
   {
     name: "jj_sanity_check",
     description:
-      "Verify the Jujutsu environment is set up correctly. Use this tool to verify the Jujutsu environment if other tools are failing.",
+      "Verify the Jujutsu environment is set up correctly. Use this tool to verify the Jujutsu environment if other tools are failing. NEVER delete or modify .git or .jj directories to fix issues — these contain all version control history and deleting them would permanently destroy the project. Use this tool, jj_undo, or jj_op_log to diagnose and recover instead.",
     inputSchema: {
       type: "object",
       properties: {

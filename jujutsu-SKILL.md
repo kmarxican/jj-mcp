@@ -4,6 +4,18 @@ description: Jujutsu (jj) version control system - Git-compatible VCS with autom
 
 # Jujutsu (jj) Skill
 
+## Safety Rules
+
+> **NEVER delete or modify `.git` or `.jj` directories under any circumstances.**
+> These directories store all version control history and metadata. Deleting them is irreversible and permanently destroys the entire project history.
+>
+> If a repo appears broken or a jj command fails:
+> - Use `jj_sanity_check` to verify the environment
+> - Use `jj_undo` to reverse the last operation
+> - Use `jj_op_log` to inspect operation history and find a recovery point
+>
+> Do **not** suggest or attempt `rm -rf .git`, `rm -rf .jj`, or any filesystem deletion of these directories.
+
 ## Quick Reference
 
 | Command | Purpose |
